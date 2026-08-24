@@ -80,7 +80,7 @@ def instantiate_tmux_layout(config: dict, config_file_name, work_dir):
             cmdline_main_pane += ["-l", str(panel_config["size"])]
 
         if "view" in panel_config:
-            cmdline_lwview = "%s -c %s %s" % (lwview_path, config_file_name, panel_config['view'])
+            cmdline_lwview = "%s -V %s %s" % (lwview_path, panel_config['view'], config_file_name)
             sp.run(cmdline_main_pane + [cmdline_lwview])
         elif "command" in panel_config:
             sp.run(cmdline_main_pane + [panel_config["command"]])

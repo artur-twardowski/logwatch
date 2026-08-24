@@ -70,6 +70,9 @@ def read_args(args):
     for arg in args:
         arg_queue.put(arg)
 
+    view_name = "main"
+    config_read = False
+
     while not arg_queue.empty():
         arg = arg_queue.get()
 
@@ -82,11 +85,15 @@ def read_args(args):
         elif arg in ['-S', '--socket']:
             port_s, = pop_args(arg_queue, arg, "port")
             config.socket = int(port_s)
-        elif arg in ['-c', '--config']:
-            config_file, view_name = pop_args(arg_queue, arg, "file-name", "view-name")
-            config.read(config_file, view_name)
+        elif arg in ['-V', '--view']:
+            view_name, = pop_args(arg_queue, arg, "view")
+            if config_read:
+                warning("Option -V (--view) should be specified before configuration file name")
         elif arg in ['-v', '--verbose']:
             config.log_level += 1
+        elif not arg.startswith('-'):
+            config.read(arg, view_name)
+            config_read = True
         else:
             print("Unknown option: %s" % arg)
             exit(1)
