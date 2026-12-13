@@ -1,7 +1,6 @@
 #!/usr/bin/python3
 
 from sys import argv
-import json
 from network.clients import GenericTCPClient
 from time import sleep
 from queue import Queue
@@ -12,6 +11,7 @@ from view.formatter import Formatter, resolve_color
 from view.configuration import Configuration, Watch
 from view.interactive_mode import InteractiveModeContext
 from view.console_output import ConsoleOutput
+from protocol import messages
 import view.controllers.core as ctl_core
 import view.controllers.watches as ctl_watch
 import view.controllers.recording as ctl_rec
@@ -26,7 +26,6 @@ class TCPClient(GenericTCPClient):
         super().__init__(config.host, config.port, config.socket_file)
         self._config = config
         self._cout = cout
-        self._recv_buffer = bytearray()
 
     def _handle_keepalive_message(self, data):
         endpoints = {}
@@ -39,30 +38,20 @@ class TCPClient(GenericTCPClient):
                 endpoints[action_data['register']] = (action_name, action_data['state'])
         self._cout.notify_active_actions(endpoints, other_actions)
 
-    def on_data_received(self, recv_data):
-        for byte in recv_data:
-            if byte == 0:
-                data_recv_str = str(self._recv_buffer, 'utf-8')
+    def on_message(self, payload):
+        data = messages.decode_server_message(payload)
+        if data is None:
+            warning("Received an unknown message")
+        elif data['type'] == 'data':
+            self._cout.print_line(data)
+        elif data['type'] == 'marker':
+            self._cout.print_marker(data)
+        elif data['type'] == 'keepalive':
+            self._handle_keepalive_message(data)
 
-                if len(data_recv_str) > 0:
-                    try:
-                        data = json.loads(data_recv_str)
-                        if data['type'] == 'data':
-                            self._cout.print_line(data);
-                        elif data['type'] == 'marker':
-                            self._cout.print_marker(data)
-                        elif data['type'] == 'keepalive':
-                            self._handle_keepalive_message(data)
 
-                    except json.decoder.JSONDecodeError as err:
-                        warning("Failed to parse JSON: %s: %s" % (err, data_recv_str))
-
-                self._recv_buffer.clear()
-            else:
-                self._recv_buffer.append(byte)
-
-    def send_enc(self, data):
-        self.send(json.dumps(data))
+def send_to_server(client: TCPClient, msg):
+    client.send(msg.SerializeToString())
 
 def read_args(args):
     arg_queue = Queue()
@@ -157,11 +146,7 @@ def set_watch_enable(config: Configuration, registers: str, enabled: bool):
 
 
 def send_to_stdin(client: TCPClient, register, data):
-    client.send_enc({
-        'type': 'send-stdin',
-        'endpoint-register': register,
-        'data': data
-    })
+    send_to_server(client, messages.send_stdin(register, data))
 
 
 def quit_callback():
@@ -187,7 +172,7 @@ if __name__ == "__main__":
     ctl_core.install(
         interact,
         on_quit=lambda: quit_callback(),
-        on_set_marker=lambda: client.send_enc({"type": "set-marker"}),
+        on_set_marker=lambda: send_to_server(client, messages.set_marker("")),
         on_pause=lambda analysis_mode: pause_callback(
             console_output, analysis_mode),
         on_feed=lambda counter: console_output.feed(counter_to_int(counter)))
@@ -233,7 +218,7 @@ if __name__ == "__main__":
                 if not client.is_active():
                     try:
                         client.run()
-                        client.send_enc({'type': 'get-late-join-records'})
+                        send_to_server(client, messages.get_late_join_records())
                     except (ConnectionRefusedError, FileNotFoundError):
                         sleep(0.01)
 

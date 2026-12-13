@@ -1,10 +1,11 @@
 #!/usr/bin/python3
 from sys import argv
 from queue import Queue
-import json
 import signal
 from time import sleep
+from google.protobuf.message import DecodeError
 from network.servers import GenericTCPServer
+from protocol.messages import decode_client_message
 from utils import pop_args, error, info, debug, set_log_level, inc_log_level, VERSION
 from utils import parse_yes_no_option, warning, lw_assert
 from server.configuration import Configuration, ActionConfiguration, SubprocessConfig, SSHSessionConfig
@@ -68,37 +69,29 @@ class TCPServer(GenericTCPServer):
     def __init__(self, addr, port, server_manager: ServiceManager, endpoints: dict, socket_file=None):
         super().__init__(address=addr, port=port, filename=socket_file)
         self._server_manager = server_manager
-        self._recv_buffer = bytearray()
         self._endpoints = endpoints
 
     def set_stop_all_handler(self, callback: callable):
         self._stop_all_cb = callback
 
-    def on_data_received(self, addr, recv_data):
-        for byte in recv_data:
-            if byte == 0:
-                data_recv_str = str(self._recv_buffer, 'utf-8')
+    def on_message(self, addr, payload):
+        try:
+            msg = decode_client_message(payload)
+        except DecodeError as err:
+            error("Failed to parse message: %s" % err)
+            return
 
-                if len(data_recv_str) > 0:
-                    try:
-                        data = json.loads(data_recv_str)
-                        if data['type'] == 'set-marker':
-                            self._server_manager.broadcast_marker(data.get("name", ""))
-                        elif data['type'] == 'get-late-join-records':
-                            self._server_manager.send_late_join_records(self, addr)
-                        elif data['type'] == 'send-stdin':
-                            endpoint = self._endpoints.get(data['endpoint-register'])
-                            if endpoint is not None:
-                                endpoint.send(data['data'] + "\n")
-                        elif data['type'] == 'stop-all':
-                            self._stop_all_cb()
-
-                    except json.decoder.JSONDecodeError as err:
-                        error("Failed to parse JSON: %s: %s" % (err, data_recv_str))
-
-                self._recv_buffer.clear()
-            else:
-                self._recv_buffer.append(byte)
+        kind = msg.WhichOneof('message')
+        if kind == 'set_marker':
+            self._server_manager.broadcast_marker(msg.set_marker.name)
+        elif kind == 'get_late_join_records':
+            self._server_manager.send_late_join_records(self, addr)
+        elif kind == 'send_stdin':
+            endpoint = self._endpoints.get(msg.send_stdin.endpoint_register)
+            if endpoint is not None:
+                endpoint.send(msg.send_stdin.data + "\n")
+        elif kind == 'stop_all':
+            self._stop_all_cb()
 
 
 class ActionManager:

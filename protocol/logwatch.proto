@@ -1,0 +1,61 @@
+syntax = "proto3";
+
+package logwatch;
+
+// Messages sent from clients (lwcmd, lwview) to lwserver.
+message ClientMessage {
+  oneof message {
+    SetMarker set_marker = 1;
+    GetLateJoinRecords get_late_join_records = 2;
+    SendStdin send_stdin = 3;
+    StopAll stop_all = 4;
+  }
+}
+
+message SetMarker {
+  string name = 1;
+}
+
+message GetLateJoinRecords {}
+
+message SendStdin {
+  string endpoint_register = 1;
+  string data = 2;
+}
+
+message StopAll {}
+
+// Messages sent from lwserver to clients.
+message ServerMessage {
+  oneof message {
+    DataRecord data = 1;
+    MarkerRecord marker = 2;
+    KeepaliveRecord keepalive = 3;
+  }
+}
+
+message DataRecord {
+  string endpoint = 1;
+  string source = 2;
+  string fd = 3;
+  string data = 4;
+  int64 seq = 5;
+  string date = 6;
+  string time = 7;
+}
+
+message MarkerRecord {
+  string name = 1;
+  string date = 2;
+  string time = 3;
+}
+
+message ActionState {
+  string register = 1;
+  int32 state = 2;
+}
+
+message KeepaliveRecord {
+  int64 seq = 1;
+  map<string, ActionState> actions = 2;
+}
