@@ -10,12 +10,13 @@ class Configuration:
     def __init__(self):
         self.host = "127.0.0.1"
         self.port = 2207
+        self.socket_file = None
         self.commands = []
 
 
 class TCPClient(GenericTCPClient):
     def __init__(self, config: Configuration):
-        super().__init__(config.host, config.port)
+        super().__init__(config.host, config.port, config.socket_file)
         self._config = config
 
     def on_data_received(self, recv_data):
@@ -48,6 +49,9 @@ def read_args(args):
                 "endpoint-register": endpoint_register,
                 "data": data
             })
+        elif arg in ['-F', '--socket-file']:
+            socket_file, = pop_args(arg_queue, arg, 'path')
+            config.socket_file = socket_file
 
         elif arg.find(':') != -1:
             host, port = arg.split(':')

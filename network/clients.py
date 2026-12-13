@@ -5,17 +5,29 @@ import threading as thrd
 class GenericTCPClient:
     RECV_SIZE = 1024
 
-    def __init__(self, host, port):
+    def __init__(self, host, port, socket_file=None):
         self._host = host
         self._port = port
+        self._socket_file = socket_file
         self._socket = None
         self._receiver_thread = None
         self._enabled = False
         self._connection_loss_cb = None
 
     def run(self):
-        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self._socket.connect((self._host, self._port))
+        if self._socket_file is not None:
+            self._socket = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            target = self._socket_file
+        else:
+            self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            target = (self._host, self._port)
+
+        try:
+            self._socket.connect(target)
+        except OSError:
+            self._socket.close()
+            raise
+
         self._enabled = True
         self._receiver_thread = thrd.Thread(target=self._receiver_worker)
         self._receiver_thread.start()

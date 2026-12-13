@@ -30,6 +30,7 @@ class Configuration:
         self.event_separation_rules = {}
         self.socket_addr = None
         self.socket_port = None
+        self.socket_file = None
         self.websocket = None
         self.late_join_buf_size = None
         self.stay_active = False
@@ -72,6 +73,7 @@ class Configuration:
             
             self.socket_addr = server_conf.get('socket-addr', None)
             self.socket_port = server_conf.get('socket-port', None)
+            self.socket_file = server_conf.get('socket-file', None)
             self.websocket = server_conf.get('websocket-port', None)
             self.late_join_buf_size = server_conf.get('late-joiners-buffer-size', None)
             self.stay_active = server_conf.get('stay-active', self.stay_active)
