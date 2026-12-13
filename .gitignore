@@ -3,3 +3,4 @@
 .*.swp
 __pycache__
 protocol/*_pb2.py
+build/
