@@ -31,6 +31,9 @@ def read_args(args):
         elif arg in ['-P', '--port']:
             port, = pop_args(arg_queue, arg, "port")
             config.socket_port = int(port)
+        elif arg in ['-F', '--socket-file']:
+            socket_file, = pop_args(arg_queue, arg, "path")
+            config.socket_file = socket_file
         elif arg in ['-a', '--stay-active']:
             stay_active_s, = pop_args(arg_queue, arg, "yes/no")
             config.stay_active = parse_yes_no_option(arg, stay_active_s)
@@ -46,6 +49,8 @@ def read_args(args):
             print("   Add a subprocess endpoint executing the specified command")
             print("\n * -P | --port <port>")
             print("   Override the port number at which the server will listen")
+            print("\n * -F | --socket-file <path>")
+            print("   Listen on a UNIX socket file at the specified path")
             print("\n * -a | --stay-active <yes|no>")
             print("   Override the stay-active option from the configuration")
             print("\n * -v[v...] | --verbose")
@@ -61,8 +66,8 @@ def read_args(args):
 
 
 class TCPServer(GenericTCPServer):
-    def __init__(self, addr, port, server_manager: ServiceManager, endpoints: dict):
-        super().__init__(address=addr, port=port)
+    def __init__(self, addr, port, server_manager: ServiceManager, endpoints: dict, socket_file=None):
+        super().__init__(address=addr, port=port, filename=socket_file)
         self._server_manager = server_manager
         self._endpoints = endpoints
 
@@ -211,14 +216,23 @@ if __name__ == "__main__":
         separators[action_name] = create_separator(rule_name, lambda fd, data, a=action_name:
             server_manager.broadcast_data(actions_to_endpoints.get(a, '-'), a, fd, data))
 
-    tcp_server = None
+    servers = []
 
     if config.socket_port is not None:
-        tcp_server = TCPServer(addr=config.socket_addr,
-                               port=config.socket_port,
-                               server_manager=server_manager,
-                               endpoints=endpoint_registers)
-        server_manager.register(tcp_server)
+        servers.append(TCPServer(addr=config.socket_addr,
+                                 port=config.socket_port,
+                                 server_manager=server_manager,
+                                 endpoints=endpoint_registers))
+
+    if config.socket_file is not None:
+        servers.append(TCPServer(addr=None,
+                                 port=None,
+                                 server_manager=server_manager,
+                                 endpoints=endpoint_registers,
+                                 socket_file=config.socket_file))
+
+    for server in servers:
+        server_manager.register(server)
 
     if not server_manager.run_all():
         error("Failed to start the server")
@@ -240,7 +254,8 @@ if __name__ == "__main__":
     for sig in [signal.SIGINT, signal.SIGTERM]:
         signal.signal(sig, lambda s, f: _on_signal(s, f, action_manager))
 
-    tcp_server.set_stop_all_handler(lambda: action_manager.stop())
+    for server in servers:
+        server.set_stop_all_handler(lambda: action_manager.stop())
 
     keepalive_counter = 0
     while action_manager.execute(keepalive_counter % 10 == 0):

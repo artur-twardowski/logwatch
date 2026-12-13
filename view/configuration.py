@@ -216,6 +216,7 @@ class Configuration:
         self.port = 2207
         self.log_level = 2
         self.socket = None
+        self.socket_file = None
         self.websocket = None
         self.line_format = None
         self.continued_line_format = None
@@ -353,6 +354,9 @@ class Configuration:
 
             self.host = view_data.get('host', '127.0.0.1')
             self.port = view_data.get('server-port', None)
+            self.socket_file = view_data.get('server-socket-file', None)
+            if self.socket_file is None and self.port is None and server_data is not None:
+                self.socket_file = server_data.get("socket-file", None)
             if self.port is None and server_data is not None:
                 self.port = server_data.get("socket-port", None)
 

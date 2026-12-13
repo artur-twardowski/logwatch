@@ -12,12 +12,13 @@ class Configuration:
     def __init__(self):
         self.host = "127.0.0.1"
         self.port = 2207
+        self.socket_file = None
         self.commands = []
 
 
 class TCPClient(GenericTCPClient):
     def __init__(self, config: Configuration):
-        super().__init__(config.host, config.port)
+        super().__init__(config.host, config.port, config.socket_file)
         self._config = config
 
     def on_message(self, payload):
@@ -33,7 +34,10 @@ def read_args(args):
     while not arg_queue.empty():
         arg = arg_queue.get()
 
-        if arg in ['-m', '--marker']:
+        if arg in ['-F', '--socket-file']:
+            socket_file, = pop_args(arg_queue, arg, 'path')
+            config.socket_file = socket_file
+        elif arg in ['-m', '--marker']:
             marker_name, = pop_args(arg_queue, arg, 'marker-name')
             config.commands.append(messages.set_marker(marker_name))
         elif arg in ['-k', '--kill']:

@@ -6,6 +6,24 @@ from utils import debug, info, error, warning
 from time import sleep
 import os
 from network.framing import FrameDecoder, frame
+import stat
+
+
+def _remove_stale_socket_file(path):
+    # Only a socket file that nobody listens on is removed; a live server keeps its file
+    if not os.path.exists(path) or not stat.S_ISSOCK(os.stat(path).st_mode):
+        return
+
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        probe.connect(path)
+    except ConnectionRefusedError:
+        info("Removing stale socket file %s" % path)
+        os.unlink(path)
+    except OSError:
+        pass
+    finally:
+        probe.close()
 
 
 class GenericTCPServer:
@@ -18,6 +36,7 @@ class GenericTCPServer:
         self._selector = selectors.DefaultSelector()
         self._listen_thread = None
         self._clients = {}
+        self._unix_peer_seq = 0
 
     def run(self):
         self._active = True
@@ -31,6 +50,10 @@ class GenericTCPServer:
 
     def _accept(self, client_sock):
         conn, addr = client_sock.accept()
+        if client_sock.family == socket.AF_UNIX:
+            # UNIX peers have no address, so a sequence number serves as a unique (name, number) key
+            self._unix_peer_seq += 1
+            addr = ("unix", self._unix_peer_seq)
         info("Received a connection from %s:%s" % addr)
         conn.setblocking(False)
         self._selector.register(conn, selectors.EVENT_READ | selectors.EVENT_WRITE, SimpleNamespace(addr=addr, decoder=FrameDecoder(), outb=b''))
@@ -91,11 +114,15 @@ class GenericTCPServer:
         elif self._filename is not None:
             sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
             try:
+                _remove_stale_socket_file(self._filename)
                 sock.bind(self._filename)
+                self._connected = True
                 info("Listening on socket file %s" % self._filename)
-            except OSError:
-                error("Could not open file %s" % self._filename)
+            except OSError as ex:
+                error("Could not open socket file %s: %s" % (self._filename, ex))
                 self._active = False
+                sock.close()
+                return
         else:
             error("Either port number or socket file name must be specified")
             self._active = False
@@ -116,11 +143,10 @@ class GenericTCPServer:
 
         info("Closing")
 
+        self._selector.close()
+        sock.close()
         if self._filename is not None:
             os.unlink(self._filename)
-        else:
-            self._selector.close()
-            sock.close()
 
     def broadcast(self, payload: bytes):
         debug("Broadcasting message of %d bytes" % len(payload))

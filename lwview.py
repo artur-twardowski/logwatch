@@ -23,7 +23,7 @@ import signal
 
 class TCPClient(GenericTCPClient):
     def __init__(self, config: Configuration, cout: ConsoleOutput):
-        super().__init__(config.host, config.port)
+        super().__init__(config.host, config.port, config.socket_file)
         self._config = config
         self._cout = cout
 
@@ -61,6 +61,7 @@ def read_args(args):
 
     view_name = "main"
     config_read = False
+    socket_file_arg = None
 
     while not arg_queue.empty():
         arg = arg_queue.get()
@@ -74,6 +75,9 @@ def read_args(args):
         elif arg in ['-S', '--socket']:
             port_s, = pop_args(arg_queue, arg, "port")
             config.socket = int(port_s)
+        elif arg in ['-F', '--socket-file']:
+            socket_file, = pop_args(arg_queue, arg, "path")
+            socket_file_arg = socket_file
         elif arg in ['-V', '--view']:
             view_name, = pop_args(arg_queue, arg, "view")
             if config_read:
@@ -86,6 +90,9 @@ def read_args(args):
         else:
             print("Unknown option: %s" % arg)
             exit(1)
+
+    if socket_file_arg is not None:
+        config.socket_file = socket_file_arg
     return config
 
 
@@ -212,7 +219,7 @@ if __name__ == "__main__":
                     try:
                         client.run()
                         send_to_server(client, messages.get_late_join_records())
-                    except ConnectionRefusedError:
+                    except (ConnectionRefusedError, FileNotFoundError):
                         sleep(0.01)
 
                 console_output.write_pending_lines()
