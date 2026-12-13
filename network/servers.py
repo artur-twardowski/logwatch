@@ -5,6 +5,7 @@ import threading as thrd
 from utils import debug, info, error, warning
 from time import sleep
 import os
+from network.framing import FrameDecoder, frame
 
 
 class GenericTCPServer:
@@ -32,7 +33,7 @@ class GenericTCPServer:
         conn, addr = client_sock.accept()
         info("Received a connection from %s:%s" % addr)
         conn.setblocking(False)
-        self._selector.register(conn, selectors.EVENT_READ | selectors.EVENT_WRITE, SimpleNamespace(addr=addr, inb=b'', outb=b''))
+        self._selector.register(conn, selectors.EVENT_READ | selectors.EVENT_WRITE, SimpleNamespace(addr=addr, decoder=FrameDecoder(), outb=b''))
         self._clients[addr] = conn
         self.on_client_connected(addr, conn)
 
@@ -44,8 +45,9 @@ class GenericTCPServer:
                 recv_data = None
 
             if recv_data:
-                debug("Received data: %s" % recv_data)
-                self.on_data_received(data.addr, recv_data)
+                debug("Received %d bytes" % len(recv_data))
+                for payload in data.decoder.feed(recv_data):
+                    self.on_message(data.addr, payload)
             else:
                 info("Closing connection from %s:%s" % data.addr)
                 self._selector.unregister(sock)
@@ -120,23 +122,22 @@ class GenericTCPServer:
             self._selector.close()
             sock.close()
 
-    def broadcast(self, data):
-        debug("Broadcasting message %s" % data)
+    def broadcast(self, payload: bytes):
+        debug("Broadcasting message of %d bytes" % len(payload))
+        data_raw = frame(payload)
         for key, conn in self._clients.items():
             debug("... to %s:%s" % key)
-            data_raw = bytes(data + "\0", 'utf-8')
             self._selector.get_key(conn).data.outb += data_raw
 
-    def send(self, addr, data):
-        debug("Sending to %s:%s: %s" % (addr[0], addr[1], data))
+    def send(self, addr, payload: bytes):
+        debug("Sending to %s:%s: %d bytes" % (addr[0], addr[1], len(payload)))
         try:
             conn = self._clients[addr]
-            data_raw = bytes(data + "\0", 'utf-8')
-            self._selector.get_key(conn).data.outb += data_raw
+            self._selector.get_key(conn).data.outb += frame(payload)
         except Exception:
             raise
 
-    def on_data_received(self, addr, data):
+    def on_message(self, addr, payload: bytes):
         pass
 
     def on_client_connected(self, addr, conn):

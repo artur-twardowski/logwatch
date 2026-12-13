@@ -1,5 +1,6 @@
 import socket
 import threading as thrd
+from network.framing import FrameDecoder, frame
 
 
 class GenericTCPClient:
@@ -12,10 +13,12 @@ class GenericTCPClient:
         self._receiver_thread = None
         self._enabled = False
         self._connection_loss_cb = None
+        self._decoder = FrameDecoder()
 
     def run(self):
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.connect((self._host, self._port))
+        self._decoder = FrameDecoder()
         self._enabled = True
         self._receiver_thread = thrd.Thread(target=self._receiver_worker)
         self._receiver_thread.start()
@@ -39,23 +42,20 @@ class GenericTCPClient:
                 self._enabled = False
                 break
 
-            self.on_data_received(data_recv)
+            for payload in self._decoder.feed(data_recv):
+                self.on_message(payload)
 
         self._socket.close()
 
         if self._connection_loss_cb is not None:
             self._connection_loss_cb()
 
-    def send(self, data):
+    def send(self, payload: bytes):
         try:
-            if isinstance(data, str):
-                self._socket.sendall(bytes(data + '\0', 'utf-8'))
-            else:
-                self._socket.sendall(data)
+            self._socket.sendall(frame(payload))
         except BrokenPipeError:
             pass
 
-
-    def on_data_received(self, data):
+    def on_message(self, payload: bytes):
         pass
 

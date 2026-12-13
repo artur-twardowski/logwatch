@@ -1,10 +1,12 @@
 #!/usr/bin/python3
 
 from sys import argv
-import json
+from google.protobuf import text_format
 from network.clients import GenericTCPClient
 from queue import Queue
 from utils import pop_args, fatal_error
+from protocol import messages
+
 
 class Configuration:
     def __init__(self):
@@ -18,7 +20,7 @@ class TCPClient(GenericTCPClient):
         super().__init__(config.host, config.port)
         self._config = config
 
-    def on_data_received(self, recv_data):
+    def on_message(self, payload):
         pass
 
 
@@ -33,21 +35,12 @@ def read_args(args):
 
         if arg in ['-m', '--marker']:
             marker_name, = pop_args(arg_queue, arg, 'marker-name')
-            config.commands.append({
-                "type": "set-marker",
-                "name": marker_name
-            })
+            config.commands.append(messages.set_marker(marker_name))
         elif arg in ['-k', '--kill']:
-            config.commands.append({
-                "type": "stop-all"
-            })
+            config.commands.append(messages.stop_all())
         elif arg in ['-i', '--send']:
             endpoint_register, data = pop_args(arg_queue, arg, 'endpoint', 'data')
-            config.commands.append({
-                "type": "send-stdin",
-                "endpoint-register": endpoint_register,
-                "data": data
-            })
+            config.commands.append(messages.send_stdin(endpoint_register, data))
 
         elif arg.find(':') != -1:
             host, port = arg.split(':')
@@ -66,7 +59,6 @@ if __name__ == "__main__":
     client = TCPClient(config)
     client.run()
     for cmd in config.commands:
-        data = json.dumps(cmd)
-        print("Sending: %s" % data)
-        client.send(data)
+        print("Sending: %s" % text_format.MessageToString(cmd, as_one_line=True))
+        client.send(cmd.SerializeToString())
     client.stop()

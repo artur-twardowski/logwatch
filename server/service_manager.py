@@ -1,8 +1,8 @@
 from utils import info, error
 from collections import deque
-import json
 from datetime import datetime
 from time import sleep
+from protocol import logwatch_pb2 as pb
 
 class ServiceManager:
     def __init__(self):
@@ -55,27 +55,34 @@ class ServiceManager:
 
     def broadcast_data(self, endpoint_name, action_name, fd, data):
         today = datetime.now()
+        msg = pb.ServerMessage()
+        rec = msg.data
+        rec.endpoint = endpoint_name
+        rec.source = action_name
+        rec.fd = fd
+        rec.data = data
+        rec.seq = self._line_seq_no
+        rec.date = today.strftime("%Y-%m-%d")
+        rec.time = today.strftime("%H:%M:%S")
+        payload = msg.SerializeToString()
+
         for server in self._servers:
-            record = {
-                "type": "data",
-                "endpoint": endpoint_name,
-                "source": action_name,
-                "fd": fd,
-                "data": data,
-                "seq": self._line_seq_no,
-                "date": today.strftime("%Y-%m-%d"),
-                "time": today.strftime("%H:%M:%S")
-            }
-            server.broadcast(json.dumps(record))
-            self.add_to_late_join_buf(record)
+            server.broadcast(payload)
+        self.add_to_late_join_buf(payload)
         self._line_seq_no += 1
 
-    def broadcast_keepalive(self, seq_no, **extra_info):
+    def broadcast_keepalive(self, seq_no, actions=None):
+        msg = pb.ServerMessage()
+        msg.keepalive.SetInParent()
+        msg.keepalive.seq = seq_no
+        for action_name, action_state in (actions or {}).items():
+            entry = msg.keepalive.actions[action_name]
+            entry.register = action_state["register"]
+            entry.state = action_state["state"]
+        payload = msg.SerializeToString()
+
         for server in self._servers:
-            data = {
-                **{"type": "keepalive", "seq": seq_no},
-                **extra_info}
-            server.broadcast(json.dumps(data))
+            server.broadcast(payload)
 
     def broadcast_marker(self, name):
         today = datetime.now()
@@ -84,18 +91,19 @@ class ServiceManager:
             name = "MARKER %d" % self._default_marker_no
             self._default_marker_no += 1
 
+        msg = pb.ServerMessage()
+        rec = msg.marker
+        rec.name = name
+        rec.date = today.strftime("%Y-%m-%d")
+        rec.time = today.strftime("%H:%M:%S")
+        payload = msg.SerializeToString()
+
         for server in self._servers:
-            record = {
-                "type": "marker",
-                "name": name,
-                "date": today.strftime("%Y-%m-%d"),
-                "time": today.strftime("%H:%M:%S")
-            }
-            server.broadcast(json.dumps(record))
-            self.add_to_late_join_buf(record)
+            server.broadcast(payload)
+        self.add_to_late_join_buf(payload)
 
     def send_late_join_records(self, server, client_addr):
         info("Sending previous %d lines to %s:%s" % (len(self._late_join_buf), client_addr[0], client_addr[1]))
-        for rec in self._late_join_buf:
-            server.send(client_addr, json.dumps(rec))
+        for payload in self._late_join_buf:
+            server.send(client_addr, payload)
 
