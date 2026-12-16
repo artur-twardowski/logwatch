@@ -42,6 +42,8 @@ def read_args(args):
             config.commands.append(messages.set_marker(marker_name))
         elif arg in ['-k', '--kill']:
             config.commands.append(messages.stop_all())
+        elif arg in ['-r', '--restart']:
+            config.commands.append(messages.restart_all())
         elif arg in ['-i', '--send']:
             endpoint_register, data = pop_args(arg_queue, arg, 'endpoint', 'data')
             config.commands.append(messages.send_stdin(endpoint_register, data))
