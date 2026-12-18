@@ -74,6 +74,9 @@ class TCPServer(GenericTCPServer):
     def set_stop_all_handler(self, callback: callable):
         self._stop_all_cb = callback
 
+    def set_restart_all_handler(self, callback: callable):
+        self._restart_all_cb = callback
+
     def on_message(self, addr, payload):
         try:
             msg = decode_client_message(payload)
@@ -92,6 +95,8 @@ class TCPServer(GenericTCPServer):
                 endpoint.send(msg.send_stdin.data + "\n")
         elif kind == 'stop_all':
             self._stop_all_cb()
+        elif kind == 'restart_all':
+            self._restart_all_cb()
 
 
 class ActionManager:
@@ -109,6 +114,7 @@ class ActionManager:
         self._separators = separators
         self._default_separator_cb = default_separator_cb
         self._resolve_register_cb = resolve_register_cb
+        self._restart_pending = False
 
         self.STATE_NAMES = {
             self.STATE_AWAITING: "awaiting",
@@ -158,9 +164,19 @@ class ActionManager:
     def _notify_finished(self, action_name, exitcode):
         self._action_states[action_name] = self.STATE_FINISHED if exitcode == 0 else self.STATE_FINISHED_WITH_ERROR
 
+    def _has_active_actions(self):
+        return any(state in (self.STATE_RUNNING, self.STATE_TERMINATING)
+                   for state in self._action_states.values())
+
     def execute(self, print_debug_line=False):
+        if self._restart_pending and not self._has_active_actions():
+            info("Restarting all actions")
+            self._restart_pending = False
+            for action_name in self._action_states:
+                self._action_states[action_name] = self.STATE_AWAITING
+
         for action_name, action in self._actions.items():
-            if self._can_be_run(action_name):
+            if not self._restart_pending and self._can_be_run(action_name):
                 action = self._actions[action_name]
                 action.set_command_finished_callback(lambda exitcode, a=action_name: self._notify_finished(a, exitcode))
                 self._action_states[action_name] = self.STATE_RUNNING
@@ -185,6 +201,15 @@ class ActionManager:
 
     def get_action_states(self):
         return self._action_states_to_publish
+
+    def restart(self):
+        info("Restarting: terminating running actions")
+        self._restart_pending = True
+        for action_name, action_state in self._action_states.items():
+            if action_state == self.STATE_RUNNING:
+                info("Terminating action %s" % action_name)
+                self._actions[action_name].stop()
+                self._action_states[action_name] = self.STATE_TERMINATING
 
     def stop(self):
         for action_name, action_state in self._action_states.items():
@@ -256,6 +281,7 @@ if __name__ == "__main__":
 
     for server in servers:
         server.set_stop_all_handler(lambda: action_manager.stop())
+        server.set_restart_all_handler(lambda: action_manager.restart())
 
     keepalive_counter = 0
     while action_manager.execute(keepalive_counter % 10 == 0):

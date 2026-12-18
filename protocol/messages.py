@@ -26,6 +26,12 @@ def stop_all() -> pb.ClientMessage:
     return msg
 
 
+def restart_all() -> pb.ClientMessage:
+    msg = pb.ClientMessage()
+    msg.restart_all.SetInParent()
+    return msg
+
+
 def decode_client_message(payload: bytes) -> pb.ClientMessage:
     msg = pb.ClientMessage()
     msg.ParseFromString(payload)

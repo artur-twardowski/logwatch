@@ -9,6 +9,7 @@ message ClientMessage {
     GetLateJoinRecords get_late_join_records = 2;
     SendStdin send_stdin = 3;
     StopAll stop_all = 4;
+    RestartAll restart_all = 5;
   }
 }
 
@@ -24,6 +25,8 @@ message SendStdin {
 }
 
 message StopAll {}
+
+message RestartAll {}
 
 // Messages sent from lwserver to clients.
 message ServerMessage {
