@@ -43,7 +43,7 @@ class LogRecorder:
     def start(self):
         """Opens a new recording file in the current working directory and returns its name."""
         with self._lock:
-            timestamp = datetime.now().isoformat(timespec='seconds')
+            timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
             file_name = "%s%s.log" % (self.FILE_NAME_PREFIX, timestamp)
             self._file = open(file_name, 'a', encoding='utf-8', errors='replace')
             self._file_name = file_name

@@ -206,7 +206,7 @@ class ColorsConfiguration:
 
 class Configuration:
     DEFAULT_LINE_FORMAT = "{format:endpoint}{endpoint:8} {seq:6} {time} {data}"
-    DEFAULT_REC_LINE_FORMAT = "{endpoint-symbol} {seq:_6} {time} | {data}"
+    DEFAULT_REC_LINE_FORMAT = "{endpoint-symbol} {seq:6} {time} | {data}"
 
     SHOW_NONE = 0
     SHOW_FILTERED = 1
