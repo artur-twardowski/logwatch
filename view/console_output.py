@@ -2,6 +2,7 @@ from view.configuration import Configuration
 from view.formatter import Formatter, ansi_format, ansi_format1
 from view.formatter import repr_watch_register, repr_endpoint_register
 from view.interactive_mode import InteractiveModeContext
+from view.log_recorder import LogRecorder
 from collections import deque
 from utils import info, warning
 from utils import TerminalRawMode
@@ -25,9 +26,13 @@ class ConsoleOutput:
         self._server_state = ""
         self._endpoints = {}
         self._other_actions = {}
+        self._recorder = None
 
     def bind_interact(self, interact: InteractiveModeContext):
         self._interact = interact
+
+    def bind_recorder(self, recorder: LogRecorder):
+        self._recorder = recorder
 
     def get_pause_data(self):
         return self._pause, len(self._held_lines), self._max_held_lines, self._held_lines_overflow
@@ -99,6 +104,8 @@ class ConsoleOutput:
             self._held_lines.append(data)
 
     def print_line(self, data):
+        if self._recorder is not None:
+            self._recorder.on_line(data)
         self._hold(data)
         self._status_line_req_update = True
 
