@@ -11,6 +11,7 @@ from view.formatter import Formatter, resolve_color
 from view.configuration import Configuration, Watch
 from view.interactive_mode import InteractiveModeContext
 from view.console_output import ConsoleOutput
+from view.log_recorder import LogRecorder
 from protocol import messages
 import view.controllers.core as ctl_core
 import view.controllers.watches as ctl_watch
@@ -166,6 +167,9 @@ if __name__ == "__main__":
     console_output = ConsoleOutput(config, formatter, term)
     interact = InteractiveModeContext(config, formatter, console_output)
     console_output.bind_interact(interact)
+    recorder = LogRecorder(config.rec_line_format, formatter)
+    console_output.bind_recorder(recorder)
+    interact.bind_recorder(recorder)
 
     console_output.set_max_held_lines(config.max_held_lines)
 
@@ -188,7 +192,7 @@ if __name__ == "__main__":
         on_send_stdin=lambda register, data: send_to_stdin(
             client, register, data))
     ctl_ep_show.install(interact, config)
-    ctl_rec.install(interact)
+    ctl_rec.install(interact, recorder)
     ctl_trig.install(interact)
 
     interact.on_command_buffer_changed(lambda: console_output.notify_status_line_changed())
@@ -232,6 +236,7 @@ if __name__ == "__main__":
     except Exception as ex:
         raise
     finally:
+        recorder.stop()
         term.exit_raw_mode()
         print("")
         client.stop()

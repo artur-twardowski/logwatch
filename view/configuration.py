@@ -191,6 +191,12 @@ class ColorsConfiguration:
         self.finished_endpoint_bg = resolve_color("x010")
         self.finished_endpoint_fg = resolve_color("x333")
 
+        self.armed_endpoint_bg = resolve_color("x200")
+        self.armed_endpoint_fg = resolve_color("x555")
+
+        self.recorded_endpoint_bg = resolve_color("x500")
+        self.recorded_endpoint_fg = resolve_color("x555")
+
         self.default_endpoint_bg = resolve_color("x003")
         self.default_endpoint_fg = resolve_color("x540")
 
@@ -206,6 +212,7 @@ class ColorsConfiguration:
 
 class Configuration:
     DEFAULT_LINE_FORMAT = "{format:endpoint}{endpoint:8} {seq:6} {time} {data}"
+    DEFAULT_REC_LINE_FORMAT = "{endpoint-symbol} {seq:6} {time} | {data}"
 
     SHOW_NONE = 0
     SHOW_FILTERED = 1
@@ -220,6 +227,7 @@ class Configuration:
         self.websocket = None
         self.line_format = None
         self.continued_line_format = None
+        self.rec_line_format = None
         self.endpoint_styles = {}
         self.show_endpoints = {}
         self.default_endpoint_show = self.SHOW_ALL
@@ -364,6 +372,7 @@ class Configuration:
             self.websocket = view_data.get('websocket-port', None)
 
             self.line_format = Format(view_data.get('line-format', self.DEFAULT_LINE_FORMAT))
+            self.rec_line_format = Format(view_data.get('rec-line-format', self.DEFAULT_REC_LINE_FORMAT))
             if "continued-line-format" in view_data:
                 self.continued_line_format = Format(view_data['continued-line-format'])
             else:

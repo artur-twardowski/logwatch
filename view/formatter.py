@@ -562,6 +562,19 @@ class Formatter:
 
         return result.get()
 
+    def format_plain_line(self, fmt: Format, data):
+        """Renders a line without styling tags, e.g. for writing to a file."""
+        result = MutableString()
+        for item in fmt.get():
+            if isinstance(item, str):
+                result.append(item)
+            elif item.type == CompiledTag.PRINT_FIELD:
+                content = str(data.get(item.field_name, "[?]"))
+                self._append_transforming(result, content, False,
+                                          (Style.DEFAULT_BG_COLOR, Style.DEFAULT_FG_COLOR),
+                                          item)
+        return result.get()
+
 
 
 

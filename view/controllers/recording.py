@@ -1,43 +1,61 @@
 from view.interactive_mode import InteractiveModeContext
+from view.log_recorder import LogRecorder
 
 
-def _not_implemented(ctx: InteractiveModeContext):
-    ctx.show_message("This functionality is not implemented yet")
+def _select_endpoints(ctx: InteractiveModeContext, recorder: LogRecorder, endpoints):
+    recorder.select(endpoints)
+    ctx.print_info("Selected for recording: %s" % recorder.describe_selection())
 
 
-def install(ctx: InteractiveModeContext):
+def _select_all_endpoints(ctx: InteractiveModeContext, recorder: LogRecorder):
+    recorder.select_all()
+    ctx.print_info("Selected for recording: %s" % recorder.describe_selection())
+
+
+def _toggle_recording(ctx: InteractiveModeContext, recorder: LogRecorder):
+    if recorder.is_recording():
+        file_name = recorder.get_file_name()
+        recorder.stop()
+        ctx.print_info("Stopped recording to file: %s" % file_name)
+        return
+
+    if not recorder.has_selection():
+        ctx.show_message("No endpoints selected for recording. Use &<endpoint>r, "
+                         "&&<endpoints>;r or &*r to select them first")
+        return
+
+    try:
+        file_name = recorder.start()
+    except OSError as ex:
+        ctx.show_message("Cannot open recording file: %s" % ex)
+        return
+
+    ctx.print_info("Recording %s to file: %s" % (recorder.describe_selection(), file_name))
+
+
+def install(ctx: InteractiveModeContext, recorder: LogRecorder):
     ctx.register_action(
         "R",
-        "Record logs",
-        "Records the logs from selected (armed) endpoints to a file.",
-        callback1=lambda _: _not_implemented(ctx))
-
-    ctx.register_action(
-        "&<Register>R",
-        "Record immediately an endpoint",
-        "",
-        callback2=lambda _, reg: _not_implemented(ctx))
-
-    ctx.register_action(
-        "&&<Register><Register>*;R",
-        "Record immediately selected endpoints",
-        "",
-        callback4=lambda _1, _2, reg1, regs: _not_implemented(ctx))
+        "Start/stop recording logs",
+        "Starts recording the lines received from the selected endpoints to a "
+        "file in the current directory. Press again to stop recording.",
+        callback1=lambda _: _toggle_recording(ctx, recorder))
 
     ctx.register_action(
         "&<Register>r",
-        "Arm an endpoint for recording",
-        "",
-        callback2=lambda _, reg: _not_implemented(ctx))
+        "Select an endpoint for recording",
+        "Selects a single endpoint whose lines will be recorded by 'R'.",
+        callback2=lambda _, reg: _select_endpoints(ctx, recorder, reg))
 
     ctx.register_action(
         "&&<Register><Register>*;r",
-        "Arm multiple endpoints for recording",
-        "",
-        callback4=lambda _1, _2, reg1, regs: _not_implemented(ctx))
+        "Select multiple endpoints for recording",
+        "Selects the endpoints indicated whose lines will be recorded by 'R'.",
+        callback4=lambda _1, _2, reg1, regs:
+            _select_endpoints(ctx, recorder, reg1 + regs))
 
     ctx.register_action(
         "&\\*r",
-        "Arm all endpoints for recording",
-        "",
-        callback2=lambda _1, _2: _not_implemented(ctx))
+        "Select all endpoints for recording",
+        "Selects all endpoints whose lines will be recorded by 'R'.",
+        callback2=lambda _1, _2: _select_all_endpoints(ctx, recorder))
