@@ -16,6 +16,10 @@ class PredicateModeView:
         self._console_output = console_output
         self._endpoints = {}
         self._other_actions = {}
+        self._recorder = None
+
+    def bind_recorder(self, recorder):
+        self._recorder = recorder
 
     def notify_active_actions(self, endpoints, other_actions):
         self._endpoints = endpoints
@@ -37,7 +41,7 @@ class PredicateModeView:
                 terminal.set_format(reg_format)
             terminal.write(reg)
 
-    def _get_endpoint_style(self, state, is_default):
+    def _get_endpoint_style(self, register, state, is_default):
         colors = self._config.colors
         STYLES = [
             (colors.awaiting_endpoint_bg, colors.awaiting_endpoint_fg),
@@ -47,6 +51,11 @@ class PredicateModeView:
         result = STYLES[state]
         if is_default:
             result = (colors.default_endpoint_bg, colors.default_endpoint_fg)
+        if self._recorder is not None and self._recorder.is_selected(register):
+            if self._recorder.is_recording():
+                result = (colors.recorded_endpoint_bg, colors.recorded_endpoint_fg)
+            else:
+                result = (colors.armed_endpoint_bg, colors.armed_endpoint_fg)
         return ansi_format1(result)
 
     def render_content(self, available_cols, terminal: TerminalRawMode):
@@ -83,7 +92,7 @@ class PredicateModeView:
         for register, (name, state) in self._endpoints.items():
             self._write_register(terminal, reg_width, "&", register,
                                  prefix_format=FILTERING_FORMATS[self._config.get_endpoint_show_mode(register)],
-                                 reg_format=self._get_endpoint_style(state, default_endpoint == register))
+                                 reg_format=self._get_endpoint_style(register, state, default_endpoint == register))
 
         terminal.set_format(status_line_style)
         

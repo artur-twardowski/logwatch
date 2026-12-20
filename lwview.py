@@ -169,6 +169,7 @@ if __name__ == "__main__":
     console_output.bind_interact(interact)
     recorder = LogRecorder(config.rec_line_format, formatter)
     console_output.bind_recorder(recorder)
+    interact.bind_recorder(recorder)
 
     console_output.set_max_held_lines(config.max_held_lines)
 

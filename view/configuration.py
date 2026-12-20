@@ -191,6 +191,12 @@ class ColorsConfiguration:
         self.finished_endpoint_bg = resolve_color("x010")
         self.finished_endpoint_fg = resolve_color("x333")
 
+        self.armed_endpoint_bg = resolve_color("x200")
+        self.armed_endpoint_fg = resolve_color("x555")
+
+        self.recorded_endpoint_bg = resolve_color("x500")
+        self.recorded_endpoint_fg = resolve_color("x555")
+
         self.default_endpoint_bg = resolve_color("x003")
         self.default_endpoint_fg = resolve_color("x540")
 

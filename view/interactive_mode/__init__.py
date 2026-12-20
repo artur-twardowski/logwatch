@@ -114,6 +114,9 @@ class InteractiveModeContext:
     def print_info(self, message, fd="info"):
         self._print(fd, message)
 
+    def bind_recorder(self, recorder):
+        self._predicate_mode_view.bind_recorder(recorder)
+
     def enter_view(self, view):
         self._active_view = view
 
